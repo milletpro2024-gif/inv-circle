@@ -1,0 +1,22 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "investors-circle",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "investors-circle-prod",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/start-local-prod.mjs"
+      ],
+      "port": 3001
+    }
+  ]
+}

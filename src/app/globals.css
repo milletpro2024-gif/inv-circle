@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/* Investors Circle design tokens — midnight navy, layered indigo surfaces, cyan accent,
+   soft gold and emerald secondary accents, white primary text and muted slate labels. */
+@theme {
+  --font-sans: var(--font-manrope), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+
+  --color-ink: #14152f;
+  --color-ink-2: #191b3a;
+  --color-surface: #252b4a;
+  --color-surface-2: #2c3357;
+  --color-raised: #323a62;
+  --color-line: #39416b;
+  --color-line-soft: #2e3559;
+  --color-fg: #ffffff;
+  --color-fg-2: #d6dbef;
+  --color-muted: #a3acc9;
+  --color-subtle: #7c86aa;
+  --color-cyan: #00bbd8;
+  --color-cyan-soft: #6fdcef;
+  --color-gold: #e6b85c;
+  --color-emerald: #34d399;
+  --color-rose: #fb7185;
+  --color-violet: #a78bfa;
+  --color-amber: #fbbf24;
+
+  --radius-card: 14px;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(5, 6, 20, 0.35);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-ink);
+  }
+  body {
+    @apply bg-ink text-fg font-sans antialiased;
+    font-feature-settings: "tnum" 1, "cv11" 1;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-cyan) 35%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  input,
+  select,
+  textarea {
+    color-scheme: dark;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-surface rounded-[var(--radius-card)] border border-line-soft;
+    box-shadow: var(--shadow-card);
+  }
+  .label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-muted;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-ink-2 px-3 py-2 text-sm text-fg placeholder:text-subtle transition-colors;
+    @apply hover:border-subtle focus:border-cyan focus:outline-none focus:ring-2 focus:ring-cyan/30;
+  }
+  .input[aria-invalid="true"] {
+    @apply border-rose focus:ring-rose/30;
+  }
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-cyan text-ink hover:bg-cyan-soft;
+  }
+  .btn-secondary {
+    @apply border border-line bg-surface-2 text-fg hover:bg-raised;
+  }
+  .btn-ghost {
+    @apply text-fg-2 hover:bg-surface-2 hover:text-fg;
+  }
+  .btn-danger {
+    @apply border border-rose/50 bg-rose/10 text-rose hover:bg-rose/20;
+  }
+  .table-wrap {
+    @apply overflow-x-auto rounded-xl border border-line-soft;
+  }
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .data-table thead th {
+    @apply sticky top-0 z-10 bg-surface-2 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted whitespace-nowrap;
+  }
+  .data-table tbody td {
+    @apply border-t border-line-soft px-3 py-2.5 align-top text-fg-2;
+  }
+  .data-table tbody tr:hover td {
+    @apply bg-surface-2/50;
+  }
+  .num {
+    @apply text-right tabular-nums whitespace-nowrap;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .skeleton {
+    @apply animate-pulse rounded-md bg-surface-2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+    color: #111;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
