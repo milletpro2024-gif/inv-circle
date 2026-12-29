@@ -78,6 +78,17 @@ export function accrueActual(terms: AgreementTerms, events: PrincipalEvent[], fr
       note,
     });
   }
+  // Admin interest overrides: once a period [periodStart, periodEnd) has fully accrued,
+  // post the difference so that period's total equals the agreed amount exactly.
+  for (const o of it.periodOverrides ?? []) {
+    if (!(o.periodEnd > from && o.periodEnd <= end)) continue;
+    const plain: AgreementTerms = { ...terms, interest: { ...it, periodOverrides: null } };
+    const calculated = accrueActual(plain, events, o.periodStart, o.periodEnd);
+    const delta = dec(o.amount).minus(calculated.amount);
+    if (delta.isZero()) continue;
+    total = total.plus(delta);
+    parts.push({ start: o.periodStart, end: o.periodEnd, days: daysBetween(o.periodStart, o.periodEnd), balance: "0", rate: "0", yearFraction: "0", interest: preciseStr(delta, 10), note: "interest override adjustment" });
+  }
   return { from, to: end, amount: preciseStr(total, 10), postingAmount: moneyStr(total, terms.currency), parts };
 }
 

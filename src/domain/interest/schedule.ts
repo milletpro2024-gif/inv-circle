@@ -192,6 +192,14 @@ export function generateSchedule(terms: AgreementTerms, opts: ScheduleOptions = 
       }
     }
 
+    // ---- admin interest override for this exact period
+    const override = it.periodOverrides?.find((o) => o.periodStart === ps && o.periodEnd === pe);
+    if (override) {
+      parts.push({ start: ps, end: pe, days: daysBetween(ps, pe), balance: "0", rate: "0", yearFraction: "0", interest: preciseStr(dec(override.amount).minus(accrued), 10), note: "interest override adjustment" });
+      accrued = dec(override.amount);
+      flags.push("interest_overridden");
+    }
+
     // ---- interest due at period end
     let interestDue = new D(0);
     const periodInterest = accrued;

@@ -84,6 +84,19 @@ export interface InterestTerms {
   /** Discounted / upfront interest: deducted from the gross principal on receipt. */
   upfrontDiscount?: string | null;
   overdue?: OverdueRule | null;
+  /**
+   * Admin-set interest for specific instalment periods [periodStart, periodEnd), e.g. a
+   * negotiated first broken-period amount. Replaces the calculated interest for that period;
+   * accruals post the difference on the period end so the ledger matches the schedule.
+   */
+  periodOverrides?: InterestOverride[] | null;
+}
+
+export interface InterestOverride {
+  periodStart: BizDate;
+  periodEnd: BizDate;
+  amount: string;
+  reason?: string | null;
 }
 
 export type RepaymentPattern =

@@ -192,11 +192,16 @@ export async function previewTermsAction(_: ActionState, fd: FormData): Promise<
     const v = validateTerms(terms);
     if (!v.ok) return { ok: false, error: "Terms are not valid yet.", details: v.errors, at: Date.now() };
     const s = generateSchedule(v.terms!, { trusted: true });
+    const overrides = v.terms!.interest.periodOverrides ?? [];
+    // Calculated (pre-override) interest per instalment, shown beside any edited amount.
+    const plain = overrides.length ? generateSchedule({ ...v.terms!, interest: { ...v.terms!.interest, periodOverrides: null } }, { trusted: true }) : s;
+    const unmatched = overrides.filter((o) => !s.instalments.some((i) => i.periodStart === o.periodStart && i.periodEnd === o.periodEnd));
+    if (unmatched.length) v.warnings.push(`${unmatched.length} interest override(s) no longer match an instalment period and are ignored. Remove them or re-add them for the new dates.`);
     return {
       ok: true,
       at: Date.now(),
       data: {
-        schedule: { totals: s.totals, nominal: s.nominalAnnualRate, effective: s.effectiveAnnualRate, emi: s.emiAmount ?? null, assumptions: s.assumptions, warnings: v.warnings, instalments: s.instalments.map((i) => ({ seq: i.seq, dueDate: i.dueDate, openingPrincipal: i.openingPrincipal, principalDue: i.principalDue, interestDue: i.interestDue, feesDue: i.feesDue, totalDue: i.totalDue, closingPrincipal: i.closingPrincipal, rate: i.rate, flags: i.flags })) },
+        schedule: { totals: s.totals, nominal: s.nominalAnnualRate, effective: s.effectiveAnnualRate, emi: s.emiAmount ?? null, assumptions: s.assumptions, warnings: v.warnings, instalments: s.instalments.map((i, k) => ({ seq: i.seq, periodStart: i.periodStart, periodEnd: i.periodEnd, calculatedInterest: plain.instalments[k]?.interestDue ?? i.interestDue, dueDate: i.dueDate, openingPrincipal: i.openingPrincipal, principalDue: i.principalDue, interestDue: i.interestDue, feesDue: i.feesDue, totalDue: i.totalDue, closingPrincipal: i.closingPrincipal, rate: i.rate, flags: i.flags })) },
       },
     };
   } catch (e) {

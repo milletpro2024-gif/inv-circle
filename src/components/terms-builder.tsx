@@ -23,6 +23,16 @@ const pct = (v: string) => {
 const toPct = (v: string | null | undefined) => (v === null || v === undefined || v === "" ? "" : dec(v).times(100).toString());
 const rowsOf = (s: string) => s.split(/\r?\n/).map((l) => l.split(",").map((x) => x.trim())).filter((r) => r.some(Boolean));
 
+type Override = NonNullable<AgreementTerms["interest"]["periodOverrides"]>[number];
+function parseOverrides(json: string | undefined): Override[] | null {
+  try {
+    const list = JSON.parse(json || "[]") as Override[];
+    return Array.isArray(list) && list.length ? list : null;
+  } catch {
+    return null;
+  }
+}
+
 export function buildTerms(f: F): AgreementTerms {
   let regime: AgreementTerms["interest"]["regime"];
   switch (f.regimeKind) {
@@ -65,6 +75,7 @@ export function buildTerms(f: F): AgreementTerms {
       accrual: (f.accrual || "daily") as "daily",
       interestPayment: (f.interestPayment || "periodic") as "periodic",
       upfrontDiscount: f.upfrontDiscount ? f.upfrontDiscount.replace(/,/g, "") : null,
+      periodOverrides: parseOverrides(f.overridesJson),
       overdue:
         f.overdueKind === "rate"
           ? { kind: "rate", annualRate: pct(f.overdueRate || "0"), graceDays: Number(f.overdueGrace || 0) }
@@ -128,6 +139,7 @@ export function fieldsFromTerms(t?: AgreementTerms | null): F {
       feesText: "",
       customPrincipalText: "",
       prepayAllowed: "true",
+      overridesJson: "[]",
     };
   const r = t.interest.regime;
   return {
@@ -177,6 +189,7 @@ export function fieldsFromTerms(t?: AgreementTerms | null): F {
     prepayPenalty: toPct(t.prepayment?.penaltyRate),
     collateral: t.collateral ?? "",
     customRules: t.customRules ?? "",
+    overridesJson: JSON.stringify(t.interest.periodOverrides ?? []),
   };
 }
 
@@ -214,6 +227,75 @@ function Area({ f, set, k, label, hint, rows = 3 }: { f: F; set: (k: string, v: 
   );
 }
 
+/** Admin editor for per-instalment interest amounts (e.g. a negotiated first broken period). */
+function OverridesEditor({ f, set, instalments, cur }: { f: F; set: (k: string, v: string) => void; instalments: PreviewData["instalments"]; cur: string }) {
+  const list = parseOverrides(f.overridesJson) ?? [];
+  const [seq, setSeq] = useState("1");
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const save = (next: Override[]) => set("overridesJson", JSON.stringify(next));
+  const chosen = instalments.find((i) => String(i.seq) === seq);
+  const add = () => {
+    if (!chosen || !/^\d+(\.\d{1,2})?$/.test(amount.replace(/,/g, "").trim())) return;
+    save([...list.filter((o) => o.periodEnd !== chosen.periodEnd), { periodStart: chosen.periodStart, periodEnd: chosen.periodEnd, amount: amount.replace(/,/g, "").trim(), reason: reason.trim() || null }]);
+    setAmount("");
+    setReason("");
+  };
+  return (
+    <fieldset className="space-y-3">
+      <legend className="mb-1 text-sm font-semibold text-fg">Instalment interest overrides</legend>
+      <p className="text-xs text-subtle">Set the interest for a specific instalment, such as the first, shorter period. Only that instalment changes; accruals post the difference so the ledger matches.</p>
+      {list.length > 0 && (
+        <ul className="space-y-1.5 text-sm">
+          {list.map((o) => {
+            const inst = instalments.find((i) => i.periodStart === o.periodStart && i.periodEnd === o.periodEnd);
+            return (
+              <li key={o.periodEnd} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ink-2 px-3 py-2">
+                <span>
+                  {inst ? `#${inst.seq} · due ${formatDate(inst.dueDate)}` : <span className="text-gold">Period {formatDate(o.periodStart)} → {formatDate(o.periodEnd)} (no longer matches)</span>}
+                  <span className="ml-2 font-semibold tabular-nums">{formatMoney(o.amount, cur)}</span>
+                  {inst && <span className="ml-2 text-xs text-subtle">calculated {formatMoney(inst.calculatedInterest, cur)}</span>}
+                  {o.reason && <span className="ml-2 text-xs text-muted">— {o.reason}</span>}
+                </span>
+                <button type="button" className="text-xs text-rose underline" onClick={() => save(list.filter((x) => x.periodEnd !== o.periodEnd))}>
+                  Remove
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {instalments.length > 0 ? (
+        <div className="grid grid-cols-1 items-end gap-3 @xl:grid-cols-[1.4fr_1fr_1.4fr_auto]">
+          <label className="flex flex-col gap-1">
+            <span className="label">Instalment</span>
+            <select className="input" value={seq} onChange={(e) => setSeq(e.target.value)}>
+              {instalments.map((i) => (
+                <option key={i.seq} value={i.seq}>
+                  #{i.seq} · {formatDate(i.dueDate)} · {formatMoney(i.interestDue, cur)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Interest amount</span>
+            <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={chosen ? chosen.calculatedInterest : ""} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Reason</span>
+            <input className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="e.g. full month charged for first period" />
+          </label>
+          <button type="button" className="btn-secondary" onClick={add}>
+            Set amount
+          </button>
+        </div>
+      ) : (
+        <p className="text-xs text-subtle">The schedule preview must load before amounts can be set.</p>
+      )}
+    </fieldset>
+  );
+}
+
 interface PreviewData {
   totals: Record<string, string>;
   nominal: string;
@@ -221,7 +303,7 @@ interface PreviewData {
   emi: string | null;
   assumptions: string[];
   warnings: string[];
-  instalments: { seq: number; dueDate: string; openingPrincipal: string; principalDue: string; interestDue: string; feesDue: string; totalDue: string; closingPrincipal: string; rate: string; flags: string[] }[];
+  instalments: { seq: number; periodStart: string; periodEnd: string; calculatedInterest: string; dueDate: string; openingPrincipal: string; principalDue: string; interestDue: string; feesDue: string; totalDue: string; closingPrincipal: string; rate: string; flags: string[] }[];
 }
 
 export function TermsBuilder({
@@ -360,6 +442,7 @@ export function TermsBuilder({
           <Area f={f} set={set} k="customRules" label="Contractual custom rules (descriptive)" hint="Recorded with the agreement; formulas are never executed." rows={2} />
         </div>
       </fieldset>
+      {mode !== "simulate" && <OverridesEditor f={f} set={set} instalments={pv.data?.instalments ?? []} cur={cur} />}
     </div>
   );
 
@@ -420,7 +503,10 @@ export function TermsBuilder({
                     </td>
                     <td className="num">{formatMoney(i.openingPrincipal, cur, { symbol: false })}</td>
                     <td className="num">{formatMoney(i.principalDue, cur, { symbol: false })}</td>
-                    <td className="num">{formatMoney(i.interestDue, cur, { symbol: false })}</td>
+                    <td className="num">
+                      {formatMoney(i.interestDue, cur, { symbol: false })}
+                      {i.flags.includes("interest_overridden") && <span className="ml-1 text-gold" title={`Calculated ${formatMoney(i.calculatedInterest, cur)}`}>(edited)</span>}
+                    </td>
                     <td className="num font-semibold text-fg">{formatMoney(i.totalDue, cur, { symbol: false })}</td>
                     <td className="num">{formatMoney(i.closingPrincipal, cur, { symbol: false })}</td>
                   </tr>

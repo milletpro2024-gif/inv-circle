@@ -397,3 +397,45 @@ describe("formatting", () => {
     expect(formatMoney("1234567.5", "USD")).toBe("$1,234,567.50");
   });
 });
+
+describe("admin interest overrides", () => {
+  const base = {
+    currency: "INR", principal: "999999", startDate: "2026-12-15", maturityDate: "2027-12-15",
+    interest: { basis: "simple", dayCount: "30_360_US", regime: { kind: "fixed", rate: "0.0399", period: "monthly" }, compounding: "none", accrual: "periodic", interestPayment: "periodic" },
+    repayment: { pattern: "interest_only", frequency: "monthly", firstDueDate: "2027-01-03", businessDay: "none", endOfMonth: false, allocationOrder: ["fees", "penalty", "interest", "principal"], graceDays: 2 },
+  } as unknown as AgreementTerms;
+  const withOverride = { ...base, interest: { ...base.interest, periodOverrides: [{ periodStart: "2026-12-15", periodEnd: "2027-01-03", amount: "39899.96", reason: "Full first month" }] } } as AgreementTerms;
+  const events = [{ date: "2026-12-15", kind: "disbursement" as const, delta: "999999" }];
+
+  it("calculates the broken first period without an override", () => {
+    expect(generateSchedule(base).instalments[0].interestDue).toBe("23939.98");
+  });
+
+  it("replaces only that instalment's interest", () => {
+    expect(validateTerms(withOverride).ok).toBe(true);
+    const s = generateSchedule(withOverride);
+    expect(s.instalments[0].interestDue).toBe("39899.96");
+    expect(s.instalments[0].flags).toContain("interest_overridden");
+    expect(s.instalments[1].interestDue).toBe("39899.96");
+    // total rises by the override difference, give or take the first period's rounding residue
+    expect(dec(s.totals.interest).minus("478799.52").minus("15959.98").abs().lte("0.01")).toBe(true);
+  });
+
+  it("accrues the overridden amount so the ledger matches the schedule", () => {
+    const first = accrueActual(withOverride, events, "2026-12-15", "2027-01-03");
+    expect(first.postingAmount).toBe("39899.96");
+    // split across month-end chunks: the adjustment lands once, in the chunk containing the period end
+    const a = accrueActual(withOverride, events, "2026-12-15", "2027-01-01");
+    const b = accrueActual(withOverride, events, "2027-01-01", "2027-02-01");
+    expect(dec(a.amount).plus(accrueActual(withOverride, events, "2027-01-01", "2027-01-03").amount).toFixed(2)).toBe("39899.96");
+    expect(dec(b.amount).minus(accrueActual(base, events, "2027-01-01", "2027-01-03").amount).minus(accrueActual(base, events, "2027-01-03", "2027-02-01").amount).toFixed(2)).toBe("15959.98");
+  });
+
+  it("can lower the amount (negative adjustment) and rejects bad periods", () => {
+    const lower = { ...base, interest: { ...base.interest, periodOverrides: [{ periodStart: "2026-12-15", periodEnd: "2027-01-03", amount: "20000" }] } } as AgreementTerms;
+    expect(generateSchedule(lower).instalments[0].interestDue).toBe("20000.00");
+    expect(accrueActual(lower, events, "2026-12-15", "2027-01-03").postingAmount).toBe("20000.00");
+    const bad = { ...base, interest: { ...base.interest, periodOverrides: [{ periodStart: "2027-01-03", periodEnd: "2027-01-03", amount: "1" }] } };
+    expect(validateTerms(bad).ok).toBe(false);
+  });
+});

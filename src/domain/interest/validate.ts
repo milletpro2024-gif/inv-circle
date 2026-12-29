@@ -59,6 +59,10 @@ export const agreementTermsSchema = z.object({
         z.object({ kind: z.literal("charge"), amount: nonNegDecimal, graceDays: z.number().int().min(0).max(365) }),
       ])
       .nullish(),
+    periodOverrides: z
+      .array(z.object({ periodStart: bizDate, periodEnd: bizDate, amount: nonNegDecimal, reason: z.string().trim().max(300).nullish() }))
+      .max(240)
+      .nullish(),
   }),
   repayment: z.object({
     pattern: z.enum(["emi", "equal_principal", "interest_only", "bullet", "balloon", "custom", "lump_sum", "on_demand", "flexible", "revolving"]),
@@ -192,6 +196,17 @@ export function validateTerms(input: unknown): ValidationResult & { terms?: Agre
     const total = sum(t.tranches.map((x) => x.amount));
     if (total.gt(t.principal)) errors.push("Planned tranches exceed the contractual principal.");
     if (t.tranches.some((x) => x.date < t.startDate || x.date >= t.maturityDate)) errors.push("Tranche dates must fall between start and maturity.");
+  }
+  if (i.periodOverrides?.length) {
+    if (i.basis === "compound") errors.push("Interest overrides cannot be combined with compound interest.");
+    if (i.interestPayment !== "periodic") errors.push("Interest overrides need interest paid with each instalment.");
+    const seen = new Set<string>();
+    for (const o of i.periodOverrides) {
+      if (o.periodEnd <= o.periodStart) errors.push(`Interest override ${o.periodStart} → ${o.periodEnd}: the period must end after it starts.`);
+      if (o.periodStart < t.startDate || o.periodEnd > t.maturityDate) errors.push(`Interest override ${o.periodStart} → ${o.periodEnd} falls outside the agreement term.`);
+      if (seen.has(o.periodEnd)) errors.push(`More than one interest override for the period ending ${o.periodEnd}.`);
+      seen.add(o.periodEnd);
+    }
   }
   if (new Set(r.allocationOrder).size !== 4) errors.push("Allocation order must list fees, penalty, interest and principal exactly once.");
   if (i.dayCount === "ACT_360") warnings.push("Actual/360 yields a higher effective rate than the quoted nominal rate.");
