@@ -5,7 +5,7 @@
  */
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Executor } from "@/db/client";
-import { investorMemberships, investors, invites, loginHistory, passwordResets, sessions, users } from "@/db/schema";
+import { investorMemberships, investors, invites, loginHistory, passwordResets, sessions, settings, users } from "@/db/schema";
 import {
   decryptField,
   encryptField,
@@ -29,6 +29,22 @@ const LOCKOUT_THRESHOLD = 5;
 const LOCKOUT_MINUTES = 15;
 const INVITE_TTL_HOURS = 72;
 const RESET_TTL_MINUTES = 30;
+
+/**
+ * Owner switch: settings key "mfa.suspended" = true turns two-factor sign-in off for everyone
+ * (enrolled secrets are kept, so switching it back on restores codes as before). Cached briefly.
+ */
+let mfaCache: { at: number; v: boolean } | null = null;
+export function resetMfaCache() {
+  mfaCache = null;
+}
+export async function mfaSuspended(db: Executor): Promise<boolean> {
+  if (mfaCache && Date.now() - mfaCache.at < 30_000) return mfaCache.v;
+  const [row] = await db.select().from(settings).where(eq(settings.key, "mfa.suspended"));
+  const v = row?.value === true;
+  mfaCache = { at: Date.now(), v };
+  return v;
+}
 
 export function appUrl(): string {
   return (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
@@ -167,7 +183,8 @@ export async function login(db: Executor, email: string, password: string, ip: s
   if (u.status !== "active") return fail(`status_${u.status}`, u.id);
   await db.update(users).set({ failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() }).where(eq(users.id, u.id));
   const token = randomToken();
-  const needsMfa = u.mfaEnabled;
+  const suspended = await mfaSuspended(db);
+  const needsMfa = u.mfaEnabled && !suspended;
   const [s] = await db
     .insert(sessions)
     .values({
@@ -186,7 +203,7 @@ export async function login(db: Executor, email: string, password: string, ip: s
     userId: u.id,
     role: u.role as Role,
     mfaPending: needsMfa,
-    mfaEnrollRequired: !u.mfaEnabled && (u.mfaRequired || u.role === "admin"),
+    mfaEnrollRequired: !suspended && !u.mfaEnabled && (u.mfaRequired || u.role === "admin"),
   };
 }
 
@@ -213,13 +230,14 @@ export async function resolveSession(db: Executor, token: string | undefined | n
     return null;
   }
   if (idleMs > 60_000) await db.update(sessions).set({ lastSeenAt: new Date() }).where(eq(sessions.id, r.s.id));
+  const suspended = await mfaSuspended(db);
   return {
     sessionId: r.s.id,
     userId: r.u.id,
     role: r.u.role as Role,
-    mfaVerified: r.s.mfaVerified,
+    mfaVerified: r.s.mfaVerified || suspended,
     mfaEnabled: r.u.mfaEnabled,
-    mfaEnrollRequired: !r.u.mfaEnabled && (r.u.mfaRequired || r.u.role === "admin"),
+    mfaEnrollRequired: !suspended && !r.u.mfaEnabled && (r.u.mfaRequired || r.u.role === "admin"),
   };
 }
 

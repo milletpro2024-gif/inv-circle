@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { actor, baseTerms, makeTestDb, mkUser } from "./helpers";
 import type { DB } from "@/db/client";
-import { fundingAgreements, journalEntries, jobRuns, outboxEvents, sessions, users, approvalPolicies } from "@/db/schema";
+import { fundingAgreements, journalEntries, jobRuns, outboxEvents, sessions, settings, users, approvalPolicies } from "@/db/schema";
 import { createInvestor, assignCoordinator, getInvestor } from "@/server/investors";
 import { acceptAgreement, createAgreement, markSigned } from "@/server/agreements";
 import { decideApproval, listApprovals } from "@/server/approvals";
@@ -219,6 +219,25 @@ describe("access revocation", () => {
     await expect(login(db, "lock.me@example.test", "Test-Password-123!", null, null)).rejects.toThrow(/locked/);
     const [u] = await db.select().from(users).where(eq(users.email, "lock.me@example.test"));
     expect(u.lockedUntil).not.toBeNull();
+  });
+
+  it("skips two-factor checks while the owner has suspended MFA", async () => {
+    await mkUser(db, "admin", "Mfa Pause", { mfaEnabled: true, mfaRequired: true });
+    const before = await login(db, "mfa.pause@example.test", "Test-Password-123!", null, null);
+    expect(before.mfaPending).toBe(true);
+    await db.insert(settings).values({ key: "mfa.suspended", value: true as never }).onConflictDoUpdate({ target: settings.key, set: { value: true as never } });
+    const { mfaSuspended, resetMfaCache } = await import("@/server/auth");
+    resetMfaCache();
+    try {
+      expect(await mfaSuspended(db)).toBe(true);
+      const after = await login(db, "mfa.pause@example.test", "Test-Password-123!", null, null);
+      expect(after.mfaPending).toBe(false);
+      expect(after.mfaEnrollRequired).toBe(false);
+      expect((await resolveSession(db, after.token))?.mfaVerified).toBe(true);
+    } finally {
+      await db.delete(settings).where(eq(settings.key, "mfa.suspended"));
+      resetMfaCache();
+    }
   });
 });
 
