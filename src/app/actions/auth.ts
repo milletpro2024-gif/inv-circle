@@ -25,7 +25,8 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
   try {
     const db = await getDb();
     const { ip, userAgent } = await clientInfo();
-    const r = await db.transaction((tx) => login(tx, str(fd, "email"), str(fd, "password"), ip, userAgent));
+    // Not in a transaction: failed attempts, rate-limit counters and lockouts must persist when login throws.
+    const r = await login(db, str(fd, "email"), str(fd, "password"), ip, userAgent);
     await setSessionCookie(r.token, SESSION_TTL_HOURS * 3600);
     dest = r.mfaEnrollRequired ? "/mfa/setup" : r.mfaPending ? "/mfa" : homeFor(r.role);
   } catch (e) {

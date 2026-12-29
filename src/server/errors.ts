@@ -54,5 +54,7 @@ export function toAppError(e: unknown): AppError {
   if (code === "23514") return invalid(message.includes("unbalanced") ? "Journal entry does not balance." : "A data integrity check failed.");
   if (code === "42501") return forbidden("Posted records are immutable; use a reversal or adjustment.");
   if (code === "23503") return invalid("Referenced record does not exist.");
-  return new AppError("internal", "Something went wrong. The error has been logged.");
+  // A short, non-sensitive reference (error class / database code) helps support find the cause.
+  const ref = (code ?? (e as Error)?.name ?? "unknown").toString().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
+  return new AppError("internal", `Something went wrong (ref ${ref}). The error has been logged.`);
 }
