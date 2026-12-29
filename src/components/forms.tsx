@@ -156,19 +156,14 @@ export function ActionForm({
               ))}
             </dl>
             <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => {
+              <ConfirmButton
+                onConfirm={() => {
+                  if (confirmed.current) return; // a submission is already in flight
                   confirmed.current = true;
                   ref.current?.requestSubmit();
                 }}
-              >
-                Confirm and submit
-              </button>
-              <button type="button" className="btn-secondary" onClick={() => setReviewing(null)}>
-                Back to edit
-              </button>
+              />
+              <BackButton onClick={() => setReviewing(null)} />
             </div>
           </div>
         ) : (
@@ -180,6 +175,31 @@ export function ActionForm({
         )}
       </form>
     </Ctx.Provider>
+  );
+}
+
+/** Confirm button for the review step: disabled while the action runs, so a slow save cannot be submitted twice. */
+function ConfirmButton({ onConfirm }: { onConfirm: () => void }) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="button" className="btn-primary" disabled={pending} aria-busy={pending} onClick={onConfirm}>
+      {pending ? (
+        <>
+          <Loader2 size={16} className="animate-spin" aria-hidden /> Submitting…
+        </>
+      ) : (
+        "Confirm and submit"
+      )}
+    </button>
+  );
+}
+
+function BackButton({ onClick }: { onClick: () => void }) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="button" className="btn-secondary" disabled={pending} onClick={onClick}>
+      Back to edit
+    </button>
   );
 }
 

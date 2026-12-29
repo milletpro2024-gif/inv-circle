@@ -266,14 +266,14 @@ export function TermsBuilder({
   const cur = f.currency || "INR";
   const fieldsUi = (
     <div className="space-y-6">
-      <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <fieldset className="grid grid-cols-1 gap-4 @md:grid-cols-2 @3xl:grid-cols-4">
         <legend className="mb-2 text-sm font-semibold text-fg">Principal & term</legend>
         <Sel f={f} set={set} k="currency" label="Currency" options={[["INR", "INR"], ["USD", "USD"], ["EUR", "EUR"], ["GBP", "GBP"], ["AED", "AED"], ["SGD", "SGD"]]} />
         <In f={f} set={set} k="principal" label="Principal (gross)" hint="Decimal amount, e.g. 2500000" />
         <In f={f} set={set} k="startDate" label="Start / value date" type="date" />
         <In f={f} set={set} k="maturityDate" label="Maturity date" type="date" />
       </fieldset>
-      <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <fieldset className="grid grid-cols-1 gap-4 @md:grid-cols-2 @3xl:grid-cols-4">
         <legend className="mb-2 text-sm font-semibold text-fg">Interest</legend>
         <Sel f={f} set={set} k="basis" label="Calculation basis" options={Object.entries(BASIS_LABELS)} />
         <Sel f={f} set={set} k="regimeKind" label="Rate regime" options={Object.entries(REGIME_LABELS)} />
@@ -322,7 +322,7 @@ export function TermsBuilder({
         {f.overdueKind === "charge" && <In f={f} set={set} k="overdueAmount" label="Late charge amount" />}
         {f.overdueKind !== "none" && <In f={f} set={set} k="overdueGrace" label="Grace days" type="number" />}
       </fieldset>
-      <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <fieldset className="grid grid-cols-1 gap-4 @md:grid-cols-2 @3xl:grid-cols-4">
         <legend className="mb-2 text-sm font-semibold text-fg">Repayment</legend>
         <Sel f={f} set={set} k="pattern" label="Pattern" options={Object.entries(PATTERN_LABELS)} />
         <Sel f={f} set={set} k="frequency" label="Frequency" options={[["weekly", "Weekly"], ["monthly", "Monthly"], ["quarterly", "Quarterly"], ["half_yearly", "Half-yearly"], ["annual", "Annual"]]} />
@@ -379,7 +379,7 @@ export function TermsBuilder({
       )}
       {pv.data && !pv.error && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 text-sm @2xl:grid-cols-4">
             {[
               ["Gross principal", formatMoney(pv.data.totals.grossPrincipal, cur)],
               ["Net cash advanced", formatMoney(pv.data.totals.netCashAdvanced, cur)],
@@ -445,7 +445,7 @@ export function TermsBuilder({
   if (mode === "simulate" || !action) {
     return (
       <div className="grid gap-6 xl:grid-cols-[1.1fr_1fr]">
-        <div className="card p-5">{fieldsUi}</div>
+        <div className="card @container p-5">{fieldsUi}</div>
         <div className="xl:sticky xl:top-20 xl:self-start">{previewUi}</div>
       </div>
     );
@@ -453,7 +453,7 @@ export function TermsBuilder({
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1.1fr_1fr]">
-      <div className="card p-5">
+      <div className="card @container p-5">
         <ActionForm action={action} submitLabel={submitLabel ?? "Submit"} review reviewNote="Financial terms are validated again on the server and require checker approval before they take effect.">
           {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           <input type="hidden" name="terms" value={termsJson} />
@@ -463,7 +463,7 @@ export function TermsBuilder({
           <input type="hidden" name="review_repayment" data-label="Repayment" value={`${PATTERN_LABELS[terms.repayment.pattern]}, ${terms.repayment.frequency.replace("_", "-")}`} />
           {pv.data && <input type="hidden" name="review_total" data-label="Projected total interest" value={formatMoney(pv.data.totals.interest, cur)} />}
           {(mode === "create" || mode === "draft") && investors && entities && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 @xl:grid-cols-3">
               <SelectField label="Investor" name="investorId" required options={investors} defaultValue={hidden?.investorId} />
               <SelectField label="Borrowing entity" name="entityId" required options={entities} />
               <label className="flex flex-col gap-1">
@@ -475,7 +475,7 @@ export function TermsBuilder({
             </div>
           )}
           {mode === "amend" && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 @xl:grid-cols-3">
               <SelectField label="Change type" name="changeKind" required defaultValue="rate_revision" options={[{ value: "rate_revision", label: "Rate revision" }, { value: "extension", label: "Tenure extension" }, { value: "renewal", label: "Renewal" }, { value: "restructure", label: "Restructure" }, { value: "amendment", label: "Other amendment" }]} />
               <label className="flex flex-col gap-1">
                 <span className="label" data-label-text>
