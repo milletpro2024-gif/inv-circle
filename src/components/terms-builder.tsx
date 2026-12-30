@@ -233,18 +233,26 @@ function OverridesEditor({ f, set, instalments, cur }: { f: F; set: (k: string, 
   const [seq, setSeq] = useState("1");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [scope, setScope] = useState<"one" | "from" | "all">("one");
   const save = (next: Override[]) => set("overridesJson", JSON.stringify(next));
   const chosen = instalments.find((i) => String(i.seq) === seq);
+  const value = amount.replace(/,/g, "").trim();
+  const valid = /^\d+(\.\d{1,2})?$/.test(value);
+  const targets = !chosen ? [] : scope === "all" ? instalments : scope === "from" ? instalments.filter((i) => i.seq >= chosen.seq) : [chosen];
   const add = () => {
-    if (!chosen || !/^\d+(\.\d{1,2})?$/.test(amount.replace(/,/g, "").trim())) return;
-    save([...list.filter((o) => o.periodEnd !== chosen.periodEnd), { periodStart: chosen.periodStart, periodEnd: chosen.periodEnd, amount: amount.replace(/,/g, "").trim(), reason: reason.trim() || null }]);
+    if (!valid || !targets.length) return;
+    const ends = new Set(targets.map((t) => t.periodEnd));
+    const next = [...list.filter((o) => !ends.has(o.periodEnd)), ...targets.map((t) => ({ periodStart: t.periodStart, periodEnd: t.periodEnd, amount: value, reason: reason.trim() || null }))];
+    save(next.sort((a, b) => (a.periodEnd < b.periodEnd ? -1 : 1)));
     setAmount("");
     setReason("");
   };
   return (
     <fieldset className="space-y-3">
-      <legend className="mb-1 text-sm font-semibold text-fg">Instalment interest overrides</legend>
-      <p className="text-xs text-subtle">Set the interest for a specific instalment, such as the first, shorter period. Only that instalment changes; accruals post the difference so the ledger matches.</p>
+      <legend className="mb-1 text-sm font-semibold text-fg">Monthly repayment &amp; interest amounts</legend>
+      <p className="text-xs text-subtle">
+        Set the interest charged for one instalment, from an instalment onwards, or for every month. On interest-only agreements this is the monthly repayment. Principal is unchanged; accruals post the difference so the ledger matches.
+      </p>
       {list.length > 0 && (
         <ul className="space-y-1.5 text-sm">
           {list.map((o) => {
@@ -265,8 +273,13 @@ function OverridesEditor({ f, set, instalments, cur }: { f: F; set: (k: string, 
           })}
         </ul>
       )}
+      {list.length > 1 && (
+        <button type="button" className="text-xs text-rose underline" onClick={() => save([])}>
+          Remove all {list.length} amounts (back to calculated)
+        </button>
+      )}
       {instalments.length > 0 ? (
-        <div className="grid grid-cols-1 items-end gap-3 @xl:grid-cols-[1.4fr_1fr_1.4fr_auto]">
+        <div className="grid grid-cols-1 items-end gap-3 @xl:grid-cols-2 @3xl:grid-cols-[1.3fr_1.1fr_0.9fr_1.2fr_auto]">
           <label className="flex flex-col gap-1">
             <span className="label">Instalment</span>
             <select className="input" value={seq} onChange={(e) => setSeq(e.target.value)}>
@@ -278,15 +291,23 @@ function OverridesEditor({ f, set, instalments, cur }: { f: F; set: (k: string, 
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">Interest amount</span>
+            <span className="label">Apply to</span>
+            <select className="input" value={scope} onChange={(e) => setScope(e.target.value as "one")}>
+              <option value="one">This instalment only</option>
+              <option value="from">This and all later instalments</option>
+              <option value="all">All instalments</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Amount per instalment</span>
             <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={chosen ? chosen.calculatedInterest : ""} />
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">Reason</span>
             <input className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="e.g. full month charged for first period" />
           </label>
-          <button type="button" className="btn-secondary" onClick={add}>
-            Set amount
+          <button type="button" className="btn-secondary" onClick={add} disabled={!valid || !targets.length}>
+            {targets.length > 1 ? `Set for ${targets.length} instalments` : "Set amount"}
           </button>
         </div>
       ) : (

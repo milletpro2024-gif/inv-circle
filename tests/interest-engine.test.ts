@@ -431,6 +431,17 @@ describe("admin interest overrides", () => {
     expect(dec(b.amount).minus(accrueActual(base, events, "2027-01-01", "2027-01-03").amount).minus(accrueActual(base, events, "2027-01-03", "2027-02-01").amount).toFixed(2)).toBe("15959.98");
   });
 
+  it("sets the same monthly amount for every instalment", () => {
+    const plain = generateSchedule(base);
+    const all = { ...base, interest: { ...base.interest, periodOverrides: plain.instalments.map((i) => ({ periodStart: i.periodStart, periodEnd: i.periodEnd, amount: "40000" })) } } as AgreementTerms;
+    expect(validateTerms(all).ok).toBe(true);
+    const s = generateSchedule(all);
+    expect(s.instalments.every((i) => i.interestDue === "40000.00")).toBe(true);
+    expect(s.instalments.at(-1)!.totalDue).toBe("1039999.00"); // principal + set interest at maturity
+    expect(s.totals.interest).toBe((40000 * s.instalments.length).toFixed(2));
+    expect(accrueActual(all, events, "2026-12-15", "2027-12-15").postingAmount).toBe(s.totals.interest);
+  });
+
   it("can lower the amount (negative adjustment) and rejects bad periods", () => {
     const lower = { ...base, interest: { ...base.interest, periodOverrides: [{ periodStart: "2026-12-15", periodEnd: "2027-01-03", amount: "20000" }] } } as AgreementTerms;
     expect(generateSchedule(lower).instalments[0].interestDue).toBe("20000.00");
