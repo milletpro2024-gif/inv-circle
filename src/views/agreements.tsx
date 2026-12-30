@@ -184,6 +184,11 @@ export async function AgreementDetail({ actor, id, sp, base }: { actor: Actor; i
         crumbs={[{ href: `${base}/agreements`, label: "Agreements" }]}
         actions={
           <>
+            {a.status === "funding_pending" && actor.role === "admin" && (
+              <Link className="btn-primary" href={`${base}/agreements/${id}?tab=actions#record-receipt`}>
+                Record capital receipt
+              </Link>
+            )}
             <a className="btn-secondary" href={`/api/v1/statements/export?investorId=${a.investorId}&agreementId=${a.id}&format=pdf`}>
               Statement PDF
             </a>
@@ -466,7 +471,7 @@ function AgreementActions({ actor, d, base }: { actor: Actor; d: Awaited<ReturnT
         </Card>
       )}
       {(a.status === "funding_pending" || live) && isAdmin && (
-        <Card title="Record capital receipt" subtitle="Posted only after checker verification against bank evidence">
+        <Card id="record-receipt" title="Record capital receipt" subtitle="Posted only after checker verification against bank evidence">
           <ActionForm action={disbursementAction} submitLabel="Record receipt" review resetOnSuccess>
             <input type="hidden" name="agreementId" value={a.id} />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

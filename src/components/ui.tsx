@@ -469,7 +469,7 @@ export function SelectFilter({ name, label, value, options }: { name: string; la
 
 export function Tabs({ tabs, active, base }: { tabs: { key: string; label: string; count?: number }[]; active: string; base: string }) {
   return (
-    <nav className="no-print no-scrollbar mb-4 flex gap-1 overflow-x-auto border-b border-line-soft" aria-label="Sections">
+    <nav className="no-print mb-4 flex flex-wrap gap-x-1 border-b border-line-soft" aria-label="Sections">
       {tabs.map((t) => (
         <Link
           key={t.key}
