@@ -53,7 +53,7 @@ export async function Workspace({ role, children }: { role: Role; children: Reac
     ],
   };
   return (
-    <Shell nav={nav[role]} user={{ name: actor.name, email: actor.email }} roleLabel={ROLE_LABELS[role]} unread={unread} searchAction={role === "admin" ? "/admin/search" : role === "coordinator" ? "/coordinator/investors" : undefined} logout={logoutAction} profileHref={role === "admin" ? "/admin/profile" : role === "coordinator" ? "/coordinator/profile" : "/portal/profile"}>
+    <Shell nav={nav[role]} user={{ name: actor.name, email: actor.email }} roleLabel={ROLE_LABELS[role]} unread={unread} searchAction={role === "admin" ? "/admin/search" : role === "coordinator" ? "/coordinator/investors" : undefined} logout={logoutAction} profileHref={role === "admin" ? "/admin/profile" : role === "coordinator" ? "/coordinator/profile" : "/portal/profile"} showNotifications={role !== "user"}>
       {children}
     </Shell>
   );

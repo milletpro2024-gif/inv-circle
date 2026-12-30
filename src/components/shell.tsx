@@ -83,9 +83,11 @@ export function Shell({
   searchAction,
   logout,
   profileHref,
+  showNotifications = true,
   children,
 }: {
   profileHref: string;
+  showNotifications?: boolean;
   nav: NavItem[];
   user: { name: string; email: string };
   roleLabel: string;
@@ -195,10 +197,12 @@ export function Shell({
             <div className="flex-1" />
           )}
           <div className="ml-auto flex items-center gap-1">
-            <Link href="/notifications" className="btn-ghost relative" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
-              <Bell size={18} />
-              {unread > 0 && <span className="absolute right-1.5 top-1 min-w-4 rounded-full bg-rose px-1 text-center text-[10px] font-bold leading-4 text-white">{unread > 99 ? "99+" : unread}</span>}
-            </Link>
+            {showNotifications && (
+              <Link href="/notifications" className="btn-ghost relative" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
+                <Bell size={18} />
+                {unread > 0 && <span className="absolute right-1.5 top-1 min-w-4 rounded-full bg-rose px-1 text-center text-[10px] font-bold leading-4 text-white">{unread > 99 ? "99+" : unread}</span>}
+              </Link>
+            )}
             <Link href={profileHref} className="hidden rounded-lg px-2 py-1 text-right hover:bg-surface-2 sm:block" title="Profile & security">
               <p className="text-sm font-semibold leading-tight">{user.name}</p>
               <p className="text-[11px] leading-tight text-subtle">{user.email}</p>

@@ -271,7 +271,7 @@ export async function PortalOverview({ actor, sp }: { actor: Actor; sp: SP }) {
                       <tr key={a.id}>
                         <td><Link href={`/portal/agreements/${a.id}`} className="font-semibold text-cyan hover:underline">{a.code}</Link></td>
                         <td><StatusBadge status={a.status} label={STATUS_LABELS[a.status as AgreementStatus]} /></td>
-                        <td className="num"><Rate value={a.rate} /></td>
+                        <td className="num"><Rate value={a.rate} period={a.rate_period} /></td>
                         <td><DateText value={a.maturity_date} /></td>
                         <td>{a.next_due ? <><DateText value={a.next_due} /> · <Money value={a.next_amount} currency={a.currency} /></> : "—"}</td>
                         <td className="num"><Money value={a.outstanding} currency={a.currency} /></td>

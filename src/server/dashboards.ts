@@ -299,9 +299,10 @@ export async function investorDashboard(db: Executor, actor: Actor, investorId: 
   const from = addMonths(asOf.slice(0, 7) + "-01", -11);
   const sc = await scopeSql(db, actor, "a", investorId);
   const [kpis, series, fc] = await Promise.all([ledgerKpis(db, actor, asOf, investorId), monthlySeries(db, actor, from, asOf, investorId), forecast(db, actor, asOf, 365, investorId)]);
-  const agreements = rows<{ id: string; code: string; status: string; currency: string; facility_amount: string; maturity_date: string; outstanding: string; repaid: string; advanced: string; rate: string | null; next_due: string | null; next_amount: string | null }>(
+  const agreements = rows<{ id: string; code: string; status: string; currency: string; facility_amount: string; maturity_date: string; outstanding: string; repaid: string; advanced: string; rate: string | null; rate_period: string | null; next_due: string | null; next_amount: string | null }>(
     await db.execute(sql`
       select a.id, a.code, a.status, a.currency, a.facility_amount::text, a.maturity_date::text,
+        (select v.terms->'interest'->'regime'->>'period' from agreement_versions v where v.id = a.current_version_id) as rate_period,
         (select coalesce(sum(l.credit - l.debit),0)::text from journal_lines l join journal_entries e on e.id=l.entry_id where l.agreement_id=a.id and l.account_code='2000' and e.effective_date <= ${asOf}) as outstanding,
         (select coalesce(sum(l.debit - l.credit),0)::text from journal_lines l join journal_entries e on e.id=l.entry_id where l.agreement_id=a.id and l.account_code='2000' and e.category='repayment' and e.effective_date <= ${asOf}) as repaid,
         (select coalesce(sum(l.credit - l.debit),0)::text from journal_lines l join journal_entries e on e.id=l.entry_id where l.agreement_id=a.id and l.account_code='2000' and e.category='capital_receipt' and e.effective_date <= ${asOf}) as advanced,

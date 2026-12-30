@@ -88,7 +88,7 @@ export async function AgreementsList({ actor, sp, base, title = "Agreements" }: 
           ...(actor.role !== "user" ? [{ key: "investorName", label: "Investor", className: "min-w-[11rem]", render: (r: (typeof res.rows)[number]) => r.investorName }] : []),
           { key: "entityCode", label: "Entity", nowrap: true, hideBelow: "2xl" as const },
           { key: "status", label: "Status", sortable: true, nowrap: true, render: (r) => <StatusBadge status={r.status} label={STATUS_LABELS[r.status as AgreementStatus]} /> },
-          { key: "rate", label: "Rate", numeric: true, hideBelow: "xl" as const, render: (r) => <Rate value={r.rate} /> },
+          { key: "rate", label: "Rate", numeric: true, hideBelow: "xl" as const, render: (r) => <Rate value={r.rate} period={r.ratePeriod} /> },
           { key: "maturityDate", label: "Maturity", sortable: true, nowrap: true, hideBelow: "xl" as const, render: (r) => <DateText value={r.maturityDate} /> },
           { key: "nextDue", label: "Next due", nowrap: true, render: (r) => <DateText value={r.nextDue} /> },
           { key: "facilityAmount", label: "Facility", numeric: true, sortable: true, hideBelow: "xl" as const, render: (r) => <Money value={r.facilityAmount} currency={r.currency} /> },
@@ -237,7 +237,7 @@ export async function AgreementDetail({ actor, id, sp, base }: { actor: Actor; i
                   ["Maturity", <DateText key="m" value={t.maturityDate} />],
                   ["Calculation basis", BASIS_LABELS[t.interest.basis]],
                   ["Rate regime", REGIME_LABELS[t.interest.regime.kind]],
-                  ["Current rate", <Rate key="r" value={currentRate} />],
+                  ["Current rate", <Rate key="r" value={currentRate} period={t.interest.regime.kind === "fixed" ? t.interest.regime.period : null} />],
                   ["Day count", DAY_COUNT_LABELS[t.interest.dayCount]],
                   ["Compounding", humanize(t.interest.compounding)],
                   ["Interest paid", humanize(t.interest.interestPayment)],
@@ -312,7 +312,7 @@ export async function AgreementDetail({ actor, id, sp, base }: { actor: Actor; i
                             Period <DateText value={i.periodStart} /> – <DateText value={i.periodEnd} />
                           </span>
                         </td>
-                        <td className="num hidden 2xl:table-cell"><Rate value={i.rate} /></td>
+                        <td className="num hidden 2xl:table-cell"><Rate value={i.rate} period={t.interest.regime.kind === "fixed" ? t.interest.regime.period : null} /></td>
                         <td className="num hidden xl:table-cell"><Money value={i.openingPrincipal} currency={cur} /></td>
                         <td className="num"><Money value={i.principalDue} currency={cur} /></td>
                         <td className="num">

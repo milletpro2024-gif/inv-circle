@@ -73,8 +73,13 @@ export function Money({ value, currency = "INR", compact, className, sign }: { v
   );
 }
 
-export function Rate({ value }: { value: string | null | undefined }) {
-  return <span className="tabular-nums">{value ? formatRate(value) : "—"}</span>;
+const PERIOD_DIV: Record<string, [number, string]> = { monthly: [12, "/ month"], quarterly: [4, "/ quarter"], half_yearly: [2, "/ half-year"], weekly: [52, "/ week"], daily: [365, "/ day"] };
+/** Shows an annual rate, or, when the contract quotes per period (e.g. monthly), the quoted rate: "3.99% / month". */
+export function Rate({ value, period }: { value: string | null | undefined; period?: string | null }) {
+  if (!value) return <span className="tabular-nums">—</span>;
+  const p = period ? PERIOD_DIV[period] : undefined;
+  if (p) return <span className="tabular-nums whitespace-nowrap">{formatRate((Number(value) / p[0]).toFixed(10))} {p[1]}</span>;
+  return <span className="tabular-nums">{formatRate(value)}</span>;
 }
 
 export function DateText({ value }: { value: string | null | undefined }) {

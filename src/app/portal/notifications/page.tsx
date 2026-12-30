@@ -1,6 +1,8 @@
+import { redirect } from "next/navigation";
 import { requireActor } from "@/server/session";
-import { NotificationsView } from "@/views/shared";
-export const metadata = { title: "Notifications" };
+
+// Notifications are not shown in the investor portal.
 export default async function Page() {
-  return <NotificationsView actor={await requireActor("user")} />;
+  await requireActor("user");
+  redirect("/portal/overview");
 }

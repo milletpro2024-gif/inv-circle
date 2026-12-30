@@ -494,6 +494,7 @@ export async function listAgreements(db: Executor, actor: Actor, f: ListAgreemen
       outstanding: sql<string>`(select coalesce(sum(l.credit - l.debit),0)::text from journal_lines l where l.agreement_id = "funding_agreements"."id" and l.account_code = '2000')`,
       interestPayable: sql<string>`(select coalesce(sum(l.credit - l.debit),0)::text from journal_lines l where l.agreement_id = "funding_agreements"."id" and l.account_code = '2100')`,
       rate: sql<string | null>`(select rh.annual_rate::text from rate_history rh where rh.agreement_id = "funding_agreements"."id" and rh.effective_from <= ${today()} order by rh.effective_from desc, rh.created_at desc limit 1)`,
+      ratePeriod: sql<string | null>`(select v.terms->'interest'->'regime'->>'period' from agreement_versions v where v.id = "funding_agreements"."current_version_id")`,
       nextDue: sql<string | null>`(select si.due_date::text from schedule_instalments si where si.agreement_id = "funding_agreements"."id" and si.status in ('upcoming','due','partially_paid','overdue') order by si.due_date limit 1)`,
     })
     .from(fundingAgreements)
@@ -606,9 +607,17 @@ export async function refreshAgreementStatus(db: Executor, agreementId: string, 
   if (target !== a.status && canTransition(a.status as AgreementStatus, target)) await transition(db, agreementId, target, "Derived from balances and schedule", actor);
 }
 
+const PERIOD_WORD: Record<string, string> = { monthly: "per month", quarterly: "per quarter", half_yearly: "per half-year", weekly: "per week", daily: "per day" };
+/** The rate as the contract quotes it, e.g. "3.99% per month" or "12.00% p.a.". */
+export function quotedRateLabel(t: AgreementTerms): string {
+  const g = t.interest.regime;
+  if (g.kind === "zero") return "0%";
+  if (g.kind === "fixed" && g.period && PERIOD_WORD[g.period]) return `${dec(g.rate).times(100).toFixed(2)}% ${PERIOD_WORD[g.period]}`;
+  return `${rateAt(g, t.startDate, dec(t.principal)).times(100).toFixed(2)}% p.a.`;
+}
+
 export function termsSummary(t: AgreementTerms): string {
-  const r = rateAt(t.interest.regime, t.startDate, dec(t.principal));
-  return `${t.interest.regime.kind === "zero" ? "0%" : `${r.times(100).toFixed(2)}% p.a.`} · ${t.interest.basis.replace("_", " ")} · ${t.repayment.pattern.replace("_", " ")} ${t.repayment.frequency.replace("_", "-")}`;
+  return `${quotedRateLabel(t)} · ${t.interest.basis.replace("_", " ")} · ${t.repayment.pattern.replace("_", " ")} ${t.repayment.frequency.replace("_", "-")}`;
 }
 
 export { D };

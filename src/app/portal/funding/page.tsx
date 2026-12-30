@@ -27,7 +27,7 @@ export default async function Page() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Agreements" padded={false}>
           <div className="p-4">
-            <DataTable basePath="/portal/funding" rows={ags.rows} rowKey={(r) => r.id} rowHref={(r) => `/portal/agreements/${r.id}`} empty={<EmptyState title="No agreements yet" />} columns={[{ key: "code", label: "Agreement" }, { key: "status", label: "Status", render: (r) => <StatusBadge status={r.status} label={STATUS_LABELS[r.status as AgreementStatus]} /> }, { key: "rate", label: "Rate", numeric: true, render: (r) => <Rate value={r.rate} /> }, { key: "facilityAmount", label: "Contracted", numeric: true, render: (r) => <Money value={r.facilityAmount} currency={r.currency} /> }, { key: "outstanding", label: "Outstanding", numeric: true, render: (r) => <Money value={r.outstanding} currency={r.currency} /> }]} />
+            <DataTable basePath="/portal/funding" rows={ags.rows} rowKey={(r) => r.id} rowHref={(r) => `/portal/agreements/${r.id}`} empty={<EmptyState title="No agreements yet" />} columns={[{ key: "code", label: "Agreement" }, { key: "status", label: "Status", render: (r) => <StatusBadge status={r.status} label={STATUS_LABELS[r.status as AgreementStatus]} /> }, { key: "rate", label: "Rate", numeric: true, render: (r) => <Rate value={r.rate} period={r.ratePeriod} /> }, { key: "facilityAmount", label: "Contracted", numeric: true, render: (r) => <Money value={r.facilityAmount} currency={r.currency} /> }, { key: "outstanding", label: "Outstanding", numeric: true, render: (r) => <Money value={r.outstanding} currency={r.currency} /> }]} />
           </div>
         </Card>
         <Card title="Verified capital receipts" padded={false}>

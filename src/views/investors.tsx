@@ -303,7 +303,7 @@ export async function InvestorDetail({ actor, id, sp, base }: { actor: Actor; id
             { key: "code", label: "Agreement" },
             { key: "entityCode", label: "Entity" },
             { key: "status", label: "Status", render: (r) => <StatusBadge status={r.status} /> },
-            { key: "rate", label: "Rate", numeric: true, render: (r) => <Rate value={r.rate} /> },
+            { key: "rate", label: "Rate", numeric: true, render: (r) => <Rate value={r.rate} period={"ratePeriod" in r ? (r.ratePeriod as string | null) : null} /> },
             { key: "maturityDate", label: "Maturity", render: (r) => <DateText value={r.maturityDate} /> },
             { key: "facilityAmount", label: "Facility", numeric: true, render: (r) => <Money value={r.facilityAmount} currency={r.currency} /> },
             { key: "outstanding", label: "Principal o/s", numeric: true, render: (r) => <Money value={r.outstanding} currency={r.currency} /> },

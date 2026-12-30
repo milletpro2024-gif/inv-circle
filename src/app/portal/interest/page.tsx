@@ -1,10 +1,8 @@
 import { getDb } from "@/db/client";
 import { requireActor } from "@/server/session";
 import { investorDashboard } from "@/server/dashboards";
-import { previewTermsAction } from "@/app/actions/ops";
-import { TermsBuilder } from "@/components/terms-builder";
 import { MoneyChart } from "@/components/charts";
-import { Card, Kpi, PageHeader, Rate, Section, AsOf } from "@/components/ui";
+import { Card, Kpi, PageHeader, Rate, AsOf } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
 
 export const metadata = { title: "Interest" };
@@ -31,16 +29,12 @@ export default async function Page() {
           <Card title="Contractual rates by agreement">
             <ul className="divide-y divide-line-soft text-sm">
               {d.agreements.filter((a) => a.currency === k.currency).map((a) => (
-                <li key={a.id} className="flex justify-between py-2"><span>{a.code}</span><span><Rate value={a.rate} /> · outstanding {formatMoney(a.outstanding, a.currency)}</span></li>
+                <li key={a.id} className="flex justify-between py-2"><span>{a.code}</span><span><Rate value={a.rate} period={a.rate_period} /> · outstanding {formatMoney(a.outstanding, a.currency)}</span></li>
               ))}
             </ul>
           </Card>
         </div>
       ))}
-      <Section title="Interest simulator">
-        <p className="mb-4 text-sm text-muted">Explore how method, rate, dates and repayment structure affect interest. Simulations are calculated by the same engine as your agreements but are never posted and do not change any agreement.</p>
-        <TermsBuilder mode="simulate" preview={previewTermsAction} />
-      </Section>
     </>
   );
 }

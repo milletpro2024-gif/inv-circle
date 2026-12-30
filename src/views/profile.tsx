@@ -50,6 +50,7 @@ export async function ProfileView({ role }: { role: "admin" | "coordinator" | "u
             <Field label="Confirm new password" name="confirm" type="password" required autoComplete="new-password" />
           </ActionForm>
         </Card>
+        {actor.role !== "user" && (<>
         <Card title="Active sessions">
           <ul className="space-y-2 text-sm">
             {sessions.map((s) => (
@@ -66,6 +67,7 @@ export async function ProfileView({ role }: { role: "admin" | "coordinator" | "u
             <tbody>{history.map((h) => <tr key={h.id}><td>{formatDateTime(h.createdAt)}</td><td><StatusBadge status={h.success ? "succeeded" : "failed"} /></td><td>{h.reason}</td><td>{h.ip}</td><td className="max-w-xs truncate">{h.userAgent}</td></tr>)}</tbody>
           </table>
         </Card>
+        </>)}
       </div>
     </>
   );
