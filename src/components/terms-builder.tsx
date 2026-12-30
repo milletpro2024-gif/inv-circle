@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { Calculator, Loader2 } from "lucide-react";
 import { ActionForm, SelectField } from "./forms";
 import { dec, formatMoney, formatRate } from "@/domain/money";
-import { formatDate, addMonths } from "@/domain/dates";
+import { formatDate, addDays, addMonths } from "@/domain/dates";
 import type { AgreementTerms } from "@/domain/interest/types";
 import { DAY_COUNT_LABELS, BASIS_LABELS, PATTERN_LABELS, REGIME_LABELS } from "@/domain/interest/types";
 import type { ActionState } from "@/server/action";
@@ -446,7 +446,7 @@ export function TermsBuilder({
           </>
         )}
         <Sel f={f} set={set} k="allocation" label="Allocation order" options={[["fees,penalty,interest,principal", "Fees → penalty → interest → principal"], ["penalty,fees,interest,principal", "Penalty → fees → interest → principal"], ["interest,principal,fees,penalty", "Interest → principal → fees → penalty"], ["principal,interest,fees,penalty", "Principal → interest → fees → penalty"]]} />
-        <In f={f} set={set} k="graceDays" label="Overdue grace (days)" type="number" />
+        <In f={f} set={set} k="graceDays" label="Payment window (days after due date)" type="number" hint="E.g. due on the 3rd with 2 days = payable 3rd–5th; overdue after that." />
         <div className="sm:col-span-2">
           <Area f={f} set={set} k="tranchesText" label="Planned tranches (optional)" hint="date, amount, reference — blank = full principal on start date" rows={2} />
         </div>
@@ -506,7 +506,7 @@ export function TermsBuilder({
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Due</th>
+                  <th>{Number(f.graceDays || 0) > 0 ? "Pay between" : "Due"}</th>
                   <th className="text-right">Opening</th>
                   <th className="text-right">Principal</th>
                   <th className="text-right">Interest</th>
@@ -520,6 +520,7 @@ export function TermsBuilder({
                     <td>{i.seq}</td>
                     <td className="whitespace-nowrap">
                       {formatDate(i.dueDate)}
+                      {Number(f.graceDays || 0) > 0 && <> – {formatDate(addDays(i.dueDate, Number(f.graceDays)))}</>}
                       {i.flags.includes("principal_moratorium") && <span className="ml-1 text-gold">(moratorium)</span>}
                     </td>
                     <td className="num">{formatMoney(i.openingPrincipal, cur, { symbol: false })}</td>

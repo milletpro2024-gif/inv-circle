@@ -35,7 +35,7 @@ import {
 } from "@/app/actions/ops";
 import { BASIS_LABELS, DAY_COUNT_LABELS, PATTERN_LABELS, REGIME_LABELS } from "@/domain/interest";
 import { dec, formatMoney, SUPPORTED_CURRENCIES } from "@/domain/money";
-import { formatDateTime, today } from "@/domain/dates";
+import { addDays, formatDateTime, today } from "@/domain/dates";
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -84,14 +84,14 @@ export async function AgreementsList({ actor, sp, base, title = "Agreements" }: 
         rowHref={(r) => `${base}/agreements/${r.id}`}
         empty={<EmptyState title="No agreements match" body={actor.role === "user" ? "Approved agreements will appear here." : "Adjust the filters or create an agreement."} />}
         columns={[
-          { key: "code", label: "Agreement", sortable: true },
-          ...(actor.role !== "user" ? [{ key: "investorName", label: "Investor", render: (r: (typeof res.rows)[number]) => r.investorName }] : []),
-          { key: "entityCode", label: "Entity" },
-          { key: "status", label: "Status", sortable: true, render: (r) => <StatusBadge status={r.status} label={STATUS_LABELS[r.status as AgreementStatus]} /> },
-          { key: "rate", label: "Rate", numeric: true, render: (r) => <Rate value={r.rate} /> },
-          { key: "maturityDate", label: "Maturity", sortable: true, render: (r) => <DateText value={r.maturityDate} /> },
-          { key: "nextDue", label: "Next due", render: (r) => <DateText value={r.nextDue} /> },
-          { key: "facilityAmount", label: "Facility", numeric: true, sortable: true, render: (r) => <Money value={r.facilityAmount} currency={r.currency} /> },
+          { key: "code", label: "Agreement", sortable: true, nowrap: true },
+          ...(actor.role !== "user" ? [{ key: "investorName", label: "Investor", className: "min-w-[11rem]", render: (r: (typeof res.rows)[number]) => r.investorName }] : []),
+          { key: "entityCode", label: "Entity", nowrap: true, hideBelow: "2xl" as const },
+          { key: "status", label: "Status", sortable: true, nowrap: true, render: (r) => <StatusBadge status={r.status} label={STATUS_LABELS[r.status as AgreementStatus]} /> },
+          { key: "rate", label: "Rate", numeric: true, hideBelow: "xl" as const, render: (r) => <Rate value={r.rate} /> },
+          { key: "maturityDate", label: "Maturity", sortable: true, nowrap: true, hideBelow: "xl" as const, render: (r) => <DateText value={r.maturityDate} /> },
+          { key: "nextDue", label: "Next due", nowrap: true, render: (r) => <DateText value={r.nextDue} /> },
+          { key: "facilityAmount", label: "Facility", numeric: true, sortable: true, hideBelow: "xl" as const, render: (r) => <Money value={r.facilityAmount} currency={r.currency} /> },
           { key: "outstanding", label: "Principal o/s", numeric: true, render: (r) => <Money value={r.outstanding} currency={r.currency} /> },
         ]}
       />
@@ -152,6 +152,7 @@ export async function AgreementDetail({ actor, id, sp, base }: { actor: Actor; i
   const d = await loadOr404(actor, id);
   const a = d.agreement;
   const t = d.terms;
+  const grace = t?.repayment?.graceDays ?? 0;
   const cur = a.currency;
   const tab = sp1(sp.tab) ?? "overview";
   const unposted = LIVE_STATUSES.includes(a.status as AgreementStatus) ? await unpostedAccrual(db, id) : "0.00";
@@ -237,6 +238,7 @@ export async function AgreementDetail({ actor, id, sp, base }: { actor: Actor; i
                   ["Interest paid", humanize(t.interest.interestPayment)],
                   ["Repayment", `${PATTERN_LABELS[t.repayment.pattern]} · ${humanize(t.repayment.frequency)}`],
                   ["Moratorium", t.repayment.moratorium?.months ? `${t.repayment.moratorium.months} months (${t.repayment.moratorium.type}, ${t.repayment.moratorium.interestTreatment})` : "None"],
+                  ["Payment window", grace > 0 ? `Due date + ${grace} day${grace === 1 ? "" : "s"}; overdue after that` : "On the due date"],
                   ["Default interest", t.interest.overdue ? (t.interest.overdue.kind === "rate" ? `${dec(t.interest.overdue.annualRate).times(100).toFixed(2)}% p.a. after ${t.interest.overdue.graceDays} days` : `${formatMoney(t.interest.overdue.amount, cur)} after ${t.interest.overdue.graceDays} days`) : "None"],
                   ["Allocation order", t.repayment.allocationOrder.join(" → ")],
                   ["Upfront discount", t.interest.upfrontDiscount ? <Money key="u" value={t.interest.upfrontDiscount} currency={cur} /> : "None"],
@@ -272,19 +274,18 @@ export async function AgreementDetail({ actor, id, sp, base }: { actor: Actor; i
       {tab === "schedule" && (
         <Card title="Repayment schedule" subtitle="Projected obligations from the approved contract; paid amounts come from posted, allocated repayments." padded={false}>
           {d.instalments.length ? (
-            <div className="table-wrap max-h-[70vh] rounded-none border-0">
+            <div className="table-wrap rounded-none border-0">
               <table className="data-table">
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Period</th>
-                    <th>Due</th>
-                    <th className="text-right">Rate</th>
-                    <th className="text-right">Opening</th>
+                    <th>{grace > 0 ? "Pay between" : "Due"}</th>
+                    <th className="hidden text-right 2xl:table-cell">Rate</th>
+                    <th className="hidden text-right xl:table-cell">Opening</th>
                     <th className="text-right">Principal</th>
                     <th className="text-right">Interest</th>
                     <th className="text-right">Total due</th>
-                    <th className="text-right">Paid</th>
+                    <th className="hidden text-right xl:table-cell">Paid</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -295,10 +296,19 @@ export async function AgreementDetail({ actor, id, sp, base }: { actor: Actor; i
                     return (
                       <tr key={i.id}>
                         <td>{i.seq}</td>
-                        <td className="whitespace-nowrap text-xs"><DateText value={i.periodStart} /> – <DateText value={i.periodEnd} /></td>
-                        <td className="whitespace-nowrap"><DateText value={i.dueDate} />{flags.includes("business_day_adjusted") && <span className="ml-1 text-xs text-subtle" title="Moved by business-day rule">*</span>}</td>
-                        <td className="num"><Rate value={i.rate} /></td>
-                        <td className="num"><Money value={i.openingPrincipal} currency={cur} /></td>
+                        <td className="whitespace-nowrap">
+                          <span className="font-medium text-fg">
+                            <DateText value={i.dueDate} />
+                            {grace > 0 && <> – <DateText value={addDays(i.dueDate, grace)} /></>}
+                          </span>
+                          {flags.includes("business_day_adjusted") && <span className="ml-1 text-xs text-subtle" title="Moved by business-day rule">*</span>}
+                          {flags.includes("interest_overridden") && <span className="ml-1 text-xs text-gold" title="Amount set by an admin">edited</span>}
+                          <span className="block text-[11px] text-subtle">
+                            Period <DateText value={i.periodStart} /> – <DateText value={i.periodEnd} />
+                          </span>
+                        </td>
+                        <td className="num hidden 2xl:table-cell"><Rate value={i.rate} /></td>
+                        <td className="num hidden xl:table-cell"><Money value={i.openingPrincipal} currency={cur} /></td>
                         <td className="num"><Money value={i.principalDue} currency={cur} /></td>
                         <td className="num">
                           <details>
@@ -311,8 +321,8 @@ export async function AgreementDetail({ actor, id, sp, base }: { actor: Actor; i
                           </details>
                         </td>
                         <td className="num font-semibold text-fg"><Money value={i.totalDue} currency={cur} /></td>
-                        <td className="num"><Money value={paid.toFixed(2)} currency={cur} /></td>
-                        <td><StatusBadge status={i.status} />{i.preserved && <span className="ml-1 text-[10px] text-subtle">(prior version)</span>}</td>
+                        <td className="num hidden xl:table-cell"><Money value={paid.toFixed(2)} currency={cur} /></td>
+                        <td className="whitespace-nowrap"><StatusBadge status={i.status} />{i.preserved && <span className="ml-1 text-[10px] text-subtle">(prior version)</span>}</td>
                       </tr>
                     );
                   })}
@@ -341,11 +351,11 @@ export async function AgreementDetail({ actor, id, sp, base }: { actor: Actor; i
             empty={<EmptyState title="No posted transactions yet" />}
             columns={[
               { key: "entryNo", label: "#" },
-              { key: "effectiveDate", label: "Effective", render: (r) => <DateText value={r.effectiveDate} /> },
+              { key: "effectiveDate", label: "Effective", nowrap: true, render: (r) => <DateText value={r.effectiveDate} /> },
               { key: "category", label: "Type", render: (r) => CATEGORY_LABELS[r.category] ?? r.category },
               { key: "description", label: "Description" },
-              { key: "reference", label: "Reference" },
-              { key: "reconciliationStatus", label: "Bank match", render: (r) => (r.reconciliationStatus === "not_applicable" ? "—" : <StatusBadge status={r.reconciliationStatus} />) },
+              { key: "reference", label: "Reference", hideBelow: "xl" as const },
+              { key: "reconciliationStatus", label: "Bank match", nowrap: true, render: (r) => (r.reconciliationStatus === "not_applicable" ? "—" : <StatusBadge status={r.reconciliationStatus} />) },
               ...(!isUser ? [{ key: "rev", label: "", render: (r: (typeof d.transactions)[number]) => (r.reversedById ? <StatusBadge status="reversed" /> : r.reversalOfId ? <span className="text-xs text-muted">Reversal</span> : isAdmin ? <ReversalButton entryId={r.id} /> : null) }] : []),
             ]}
           />

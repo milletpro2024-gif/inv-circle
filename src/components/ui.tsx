@@ -41,7 +41,7 @@ export function PageHeader({ title, subtitle, actions, crumbs }: { title: string
         <h1 className="truncate text-2xl font-bold tracking-tight text-fg">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-muted">{subtitle}</div>}
       </div>
-      {actions && <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="no-print flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -281,7 +281,13 @@ export interface Col<T> {
   render?: (row: T) => ReactNode;
   /** show on mobile cards (default true) */
   mobile?: boolean;
+  /** hide this column on narrower desktop widths so key columns stay visible */
+  hideBelow?: "lg" | "xl" | "2xl";
+  /** keep the cell on one line */
+  nowrap?: boolean;
 }
+
+const HIDE: Record<NonNullable<Col<unknown>["hideBelow"]>, string> = { lg: "hidden lg:table-cell", xl: "hidden xl:table-cell", "2xl": "hidden 2xl:table-cell" };
 
 function qs(base: Record<string, string | string[] | undefined>, patch: Record<string, string | number | null | undefined>) {
   const p = new URLSearchParams();
@@ -327,13 +333,13 @@ export function DataTable<T extends Record<string, unknown>>({
   const cell = (c: Col<T>, r: T) => (c.render ? c.render(r) : ((r[c.key] as ReactNode) ?? "—"));
   return (
     <div>
-      <div className="table-wrap hidden max-h-[70vh] md:block">
+      <div className="table-wrap hidden md:block">
         <table className="data-table">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c.key} scope="col" className={clsx(c.numeric && "text-right", c.className)} aria-sort={sort === c.key ? (dir === "asc" ? "ascending" : "descending") : undefined}>
+                <th key={c.key} scope="col" className={clsx(c.numeric && "text-right", c.hideBelow && HIDE[c.hideBelow], c.className)} aria-sort={sort === c.key ? (dir === "asc" ? "ascending" : "descending") : undefined}>
                   {c.sortable ? (
                     <Link href={`${basePath}${qs(sp, { sort: c.key, dir: sort === c.key && dir === "asc" ? "desc" : "asc", page: null })}`} className={clsx("inline-flex items-center gap-1 hover:text-fg", c.numeric && "flex-row-reverse")}>
                       {c.label}
@@ -350,7 +356,7 @@ export function DataTable<T extends Record<string, unknown>>({
             {rows.map((r) => (
               <tr key={rowKey(r)}>
                 {columns.map((c, i) => (
-                  <td key={c.key} className={clsx(c.numeric && "num", c.className)}>
+                  <td key={c.key} className={clsx(c.numeric && "num", c.nowrap && "whitespace-nowrap", c.hideBelow && HIDE[c.hideBelow], c.className)}>
                     {i === 0 && rowHref ? (
                       <Link href={rowHref(r)} className="font-semibold text-cyan hover:underline">
                         {cell(c, r)}
@@ -422,18 +428,20 @@ export function DataTable<T extends Record<string, unknown>>({
 export function FilterBar({ action, children, q, placeholder = "Search…", exportHref }: { action: string; children?: ReactNode; q?: string; placeholder?: string; exportHref?: string }) {
   return (
     <form action={action} method="get" className="no-print mb-4 flex flex-wrap items-end gap-2" role="search">
-      <label className="relative min-w-[200px] flex-1">
+      <label className="relative w-full min-w-[200px] 2xl:w-auto 2xl:flex-1">
         <span className="sr-only">Search</span>
         <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden />
         <input name="q" defaultValue={q} placeholder={placeholder} className="input pl-9" />
       </label>
       {children}
-      <button className="btn-secondary" type="submit">
-        Apply
-      </button>
-      <Link href={action} className="btn-ghost">
-        Reset
-      </Link>
+      <div className="flex shrink-0 items-end gap-2">
+        <button className="btn-secondary" type="submit">
+          Apply
+        </button>
+        <Link href={action} className="btn-ghost">
+          Reset
+        </Link>
+      </div>
       {exportHref && (
         <a href={exportHref} className="btn-ghost">
           Export CSV
@@ -445,7 +453,7 @@ export function FilterBar({ action, children, q, placeholder = "Search…", expo
 
 export function SelectFilter({ name, label, value, options }: { name: string; label: string; value?: string; options: { value: string; label: string }[] }) {
   return (
-    <label className="flex min-w-[150px] flex-col gap-1">
+    <label className="flex min-w-[140px] flex-1 flex-col gap-1 2xl:flex-none">
       <span className="label">{label}</span>
       <select name={name} defaultValue={value ?? ""} className="input">
         <option value="">All</option>

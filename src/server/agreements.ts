@@ -555,7 +555,16 @@ export async function getAgreement(db: Executor, actor: Actor, agreementId: stri
 }
 
 /** Refresh instalment paid amounts and status from posted allocations. */
-export async function refreshInstalments(db: Executor, agreementId: string, asOf = today(), graceDays = 0) {
+export async function refreshInstalments(db: Executor, agreementId: string, asOf = today(), graceDays?: number) {
+  if (graceDays === undefined) {
+    // The agreement's payment window: an instalment is overdue only after due date + graceDays.
+    const [row] = await db
+      .select({ terms: agreementVersions.terms })
+      .from(fundingAgreements)
+      .innerJoin(agreementVersions, eq(agreementVersions.id, fundingAgreements.currentVersionId))
+      .where(eq(fundingAgreements.id, agreementId));
+    graceDays = (row?.terms as AgreementTerms | undefined)?.repayment?.graceDays ?? 0;
+  }
   const inst = await currentInstalments(db, agreementId);
   const allocs = await db
     .select({ instalmentId: paymentAllocations.instalmentId, component: paymentAllocations.component, amount: paymentAllocations.amount })
